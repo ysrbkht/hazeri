@@ -1423,6 +1423,28 @@ function getStudentMonthStats(stuId, jy, jm) {
   const marked = p + l + a + e;
   return { p, l, a, e, marked, rate: marked ? Math.round(((p + l) / marked) * 100) : 0 };
 }
+/* ---- بازه‌ی دلخواه (حداکثر ۴۵ روز) برای PDF ---- */
+const PDF_MAX_SPAN = 45;               // حداکثر فاصله‌ی تاریخ شروع تا پایان (۳۰ روز یا تا ۴۵ روز به‌صورت اختیاری؛ مثلاً ۱۳ عقرب تا ۲۸ قوس = ۴۵ روز)
+const PDF_MAX_COLS = PDF_MAX_SPAN + 1; // حداکثر تعداد ستون روز در یک PDF
+function daysBetweenISO(a, b) { // تعداد روز، هر دو سر بازه شامل
+  const [y1, m1, d1] = parseISO(a), [y2, m2, d2] = parseISO(b);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000) + 1;
+}
+function getRangeDates(startISO, endISO) {
+  const n = daysBetweenISO(startISO, endISO), list = []; let cur = startISO;
+  for (let i = 0; i < n; i++) { const [jy, jm, jd] = isoToJ(cur); list.push({ iso: cur, jy, jm, jd }); cur = stepISO(cur, 1); }
+  return list;
+}
+function getStudentRangeStats(stuId, dates) {
+  let p = 0, l = 0, a = 0, e = 0;
+  for (const dt of dates) {
+    const v = STATE.att[dt.iso] && STATE.att[dt.iso][stuId];
+    if (v === "p") p++; else if (v === "l") l++; else if (v === "a") a++; else if (v === "e") e++;
+  }
+  const marked = p + l + a + e;
+  return { p, l, a, e, marked, rate: marked ? Math.round(((p + l) / marked) * 100) : 0 };
+}
+function fmtJFull(iso) { const [jy, jm, jd] = isoToJ(iso); return `${fa(jd)} ${jMonthNames()[jm - 1]} ${fa(jy)}`; }
 function paginate(items, page, size) {
   const totalPages = Math.max(1, Math.ceil(items.length / size));
   const cur = Math.min(Math.max(1, page), totalPages), start = (cur - 1) * size;
@@ -1578,7 +1600,7 @@ function buildOfficialPdfBytes(content, used, title, logoObj, langTag = "fa-AF")
   });
 }
 
-function exportMonthlyPDF(jy, jm, langMode) {
+function exportRangePDF(startISO, endISO, langMode) {
   if (typeof window.PPF === "undefined" || typeof ppShape !== "function" || typeof ppToUni !== "function" || typeof ppSave !== "function") {
     showToast("موتور PDF در دسترس نیست؛ از گزینه چاپ استفاده کنید.", "bad"); return;
   }
@@ -1591,25 +1613,45 @@ function exportMonthlyPDF(jy, jm, langMode) {
     daysPre: "روزهای ماه ", sum: "جمع", notes: "ملاحظات", sign: "امضای مدرس :",
     sumP: "حاضر", sumA: "غایب", sumE: "رخصت",
     legP: "حاضر", legL: "تاخیر", legA: "غایب", legE: "رخصت",
-    shL: "ت", shE: "ر", countLbl: "شاگردان :", langTag: "fa-AF"
+    shL: "ت", shE: "ر", countLbl: "شاگردان :", langTag: "fa-AF", from: "از", to: "تا"
   } : {
     title: STATE.inst.name || "معهد الحجاز لتعليم اللغة العربية",
-    sub: "كشف الحضور والغياب الشهري",
+    sub: "كشف الحضور",
     cls: "المستوى", time: "موعد الدرس", start: "تاريخ البداية", teacher: "المدرس",
-    idx: "م", stuName: "اسم الطالب", father: "اسم الأب", examNo: "رقم الامتحان", regNo: "رقم القيد",
+    idx: "م", stuName: "اسم الطالب", father: "اسم الأب", examNo: "رقم الامتحان", regNo: "رقم التسجيل",
     daysPre: "أيام شهر ", sum: "المجموع", notes: "ملاحظات", sign: "توقيع المدرس :",
     sumP: "حضور", sumA: "غياب", sumE: "إجازة",
     legP: "حاضر", legL: "متأخر", legA: "غائب", legE: "إجازة",
-    shL: "ت", shE: "إ", countLbl: "الطلاب :", langTag: "ar"
+    shL: "ت", shE: "إ", countLbl: "الطلاب :", langTag: "ar", from: "من", to: "إلى"
   };
 
-  const mName = jMonthNames()[jm - 1], offDay = Number(STATE.settings.offDay);
-  const days = getMonthDates(jy, jm).map(d => ({ n: d.jd, iso: d.iso, isOff: isoWdMon0(d.iso) === offDay }));
+  const mNames = jMonthNames(), offDay = Number(STATE.settings.offDay);
+  if (!startISO || !endISO || endISO < startISO) { showToast("بازه‌ی تاریخ نامعتبر است.", "bad"); return; }
+  if (daysBetweenISO(startISO, endISO) > PDF_MAX_COLS) { showToast(`فاصله‌ی تاریخ شروع تا پایان نباید بیشتر از ${fa(PDF_MAX_SPAN)} روز باشد.`, "bad"); return; }
+  const days = getRangeDates(startISO, endISO).map(d => ({ n: d.jd, iso: d.iso, jy: d.jy, jm: d.jm, isOff: isoWdMon0(d.iso) === offDay }));
   const n = days.length, stu = STATE.students;
+  const groups = []; // گروه‌بندی روزها بر اساس ماه (برای بازه‌های چندماهه)
+  days.forEach((d, i) => { const g = groups[groups.length - 1]; if (g && g.jy === d.jy && g.jm === d.jm) g.cnt++; else groups.push({ jy: d.jy, jm: d.jm, start: i, cnt: 1 }); });
+  const multi = groups.length > 1, d1 = days[0], d2 = days[n - 1];
+  const fullMonth = !multi && n === jMonthLen(d1.jy, d1.jm);
+  const rangeLbl = fullMonth ? mNames[d1.jm - 1] + " " + d1.jy
+    : !multi ? (n === 1 ? `${d1.n} ${mNames[d1.jm - 1]} ${d1.jy}` : `${d1.n} – ${d2.n} ${mNames[d1.jm - 1]} ${d1.jy}`)
+    : (d1.jy === d2.jy ? `${d1.n} ${mNames[d1.jm - 1]} – ${d2.n} ${mNames[d2.jm - 1]} ${d2.jy}` : `${d1.n} ${mNames[d1.jm - 1]} ${d1.jy} – ${d2.n} ${mNames[d2.jm - 1]} ${d2.jy}`);
+  const pad2 = v => String(v).padStart(2, "0"), fileKey = x => `${x.jy}${pad2(x.jm)}${pad2(x.n)}`;
   const rows = Math.max(20, stu.length), dayW = Math.min(5, 130 / n), rh = Math.min(6.4, 138 / rows), dense = rows > 30;
-  const fixedW = [6, 32, 26, 14, 14], totW = [6.5, 6.5, 8.2, 8.3], notesW = 269 - 92 - 29.5 - n * dayW;
+  const fixedW = [6, 32, 26, 14, 14], totW = isFa ? [6.5, 6.5, 8.2, 8.3] : [8.5, 8.5], totSum = totW.reduce((a, b) => a + b, 0), notesW = 269 - 92 - totSum - n * dayW;
   const firstAtt = Object.keys(STATE.att).filter(d => Object.keys(STATE.att[d] || {}).length > 0).sort()[0];
   const start = STATE.settings.start || (firstAtt ? (() => { const [y, m, d] = isoToJ(firstAtt); return y + " / " + String(m).padStart(2, "0") + " / " + String(d).padStart(2, "0"); })() : "");
+
+  const fmtStartAr = raw => { // «1405 / 08 / 13» → «13 عقرب 1405»؛ متن آزاد بدون تغییر می‌ماند
+    const t = String(raw || "").replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x6F0).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).trim();
+    if (!t) return "";
+    let m = t.match(/^(\d{4})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{1,2})$/), y, mo, d;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else { m = t.match(/^(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})$/); if (m) { d = +m[1]; mo = +m[2]; y = +m[3]; } }
+    if (!m || mo < 1 || mo > 12 || d < 1 || d > 31) return String(raw || "");
+    return d + " " + mNames[mo - 1] + " " + y;
+  };
 
   const P = 72 / 25.4, PT = 25.4 / 72, used = { r: {}, s: {}, b: {} };
   const pre = [], fills = [], marks = [], strokeBy = {}, texts = [];
@@ -1625,14 +1667,20 @@ function exportMonthlyPDF(jy, jm, langMode) {
   const rgb = h => (parseInt(h.substr(1, 2), 16) / 255).toFixed(3) + " " + (parseInt(h.substr(3, 2), 16) / 255).toFixed(3) + " " + (parseInt(h.substr(5, 2), 16) / 255).toFixed(3);
   const u16 = s => { let h = "FEFF"; for (let i = 0; i < s.length; i++) h += ("000" + s.charCodeAt(i).toString(16)).slice(-4); return h; };
   const width = (s, pt, w, dir) => { const F = window.PPF[PP_FONTKEY[w]], u = ppShape(s, F, dir || "rtl"); let t = 0; u.forEach(x => { t += x.a; }); return t * pt * PT; };
-  const txt = (s, x, y, pt, w, col, al, dir, maxW) => {
+  const txt = (s, x, y, pt, w, col, al, dir, maxW, kash) => {
     if (s === "" || s == null) return 0; s = String(s);
     const key = PP_FONTKEY[w], F = window.PPF[key], u = ppShape(s, F, dir || "rtl");
+    if (kash) u.forEach(q => { if (kash.indexOf(q.k - 1) >= 0) { q.kx = 0.22; q.a += q.kx; } }); // کشیده‌نویسی: فاصله‌ی اضافه بین حرف k و k+1
     let wd = 0; u.forEach(q => { wd += q.a; }); wd *= pt * PT;
     if (maxW && wd > maxW) { const np = Math.max(pt * maxW / wd, pt * 0.55); wd = wd * np / pt; pt = np; }
     const xs = al === "right" ? x - wd : (al === "left" ? x : x - wd / 2);
     let off = 0; const fs = pt * PT, by = f2((210 - (y + fs * 0.30)) * P);
     u.forEach(q => { q.o = off; off += q.a; used[key][q.g] = 1; });
+    u.forEach(q => { // خط کشیده (کشیده) هم‌ضخامت با خط اتصال فونت، روی خط پایه
+      if (!q.kx) return;
+      const bh = ({ r: 182, s: 249, b: 269 }[key] / 2048) * fs, bx = xs + (q.o + q.a - q.kx) * fs - 0.03;
+      texts.push(rgb(col || C.ink) + " rg " + rect(bx, y + fs * 0.30 - bh, q.kx * fs + 0.06, bh) + " f");
+    });
     const lg = u.slice().sort((p, q) => p.k - q.k), seg = []; let cur = null;
     lg.forEach(q => {
       if (q.ac) { cur = null; seg.push({ o: q.o, w: q.a, hex: ("0000" + q.g.toString(16)).slice(-4), ac: q.ac }); return; }
@@ -1671,8 +1719,10 @@ function exportMonthlyPDF(jy, jm, langMode) {
   pre.push(lat + "Q");
   pre.push(rgb(C.gold) + " rg " + rect(0, 25, 297, 1.3) + " f");
   pre.push(rgb(C.goldL) + " rg " + rect(0, 26.9, 297, 0.3) + " f");
-  fillRR(14, 8.2, 44, 9, 4.5, C.gold);
-  txt(mName + " " + jy, 36, 12.7, 11.5, 700, C.goldD, "center", "rtl");
+  const pillTxt = (fullMonth || n === 1) ? rangeLbl : L.from + " " + rangeLbl.replace(" – ", " " + L.to + " ");
+  const pillW = Math.max(44, Math.min(92, width(pillTxt, 11.5, 700) + 11));
+  fillRR(14, 8.2, pillW, 9, 4.5, C.gold);
+  txt(pillTxt, 14 + pillW / 2, 12.7, 11.5, 700, C.goldD, "center", "rtl", pillW - 7);
 
   const logoObj = getPdfLogoObj();
   if (logoObj) {
@@ -1683,12 +1733,12 @@ function exportMonthlyPDF(jy, jm, langMode) {
   }
 
   txt(L.title, 148.5, 11, 17.5, 700, "#FFFFFF", "center");
-  const sbw = txt(L.sub, 148.5, 19, 11, 600, C.goldL, "center");
+  const sbw = txt(L.sub, 148.5, 19, 11, 600, C.goldL, "center", "rtl", null, isFa ? null : [0, 1, 6, 7]);
   const sbl = (x1, x2) => stk(C.gold, 0.25, f2(x1 * P) + " " + f2((210 - 19) * P) + " m " + f2(x2 * P) + " " + f2((210 - 19) * P) + " l");
   sbl(148.5 - sbw / 2 - 24, 148.5 - sbw / 2 - 4); sbl(148.5 + sbw / 2 + 4, 148.5 + sbw / 2 + 24);
 
   const my = 29.6, mh = 7.4, gap = 2.5, cw = (269 - 3 * gap) / 4;
-  const metas = [[L.cls, STATE.settings.className || ""], [L.time, STATE.settings.time || ""], [L.start, start], [L.teacher, STATE.settings.teacher || ""]];
+  const metas = [[L.cls, STATE.settings.className || ""], [L.time, STATE.settings.time || ""], [L.start, isFa ? start : fmtStartAr(start)], [L.teacher, STATE.settings.teacher || ""]];
   metas.forEach((m, i) => {
     const right = 283 - i * (cw + gap), x = right - cw;
     fillRR(x, my, cw, mh, 1.6, C.card); strokeRR(x, my, cw, mh, 1.6, C.cardLn, 0.2); fillRR(right - 1.7, my + 1.5, 0.8, mh - 3, 0.4, C.gold);
@@ -1704,18 +1754,26 @@ function exportMonthlyPDF(jy, jm, langMode) {
     else txt(s, x + w / 2, y + h / 2, 8, 700, Wc, "center", "rtl", w - 0.8);
   };
   [L.idx, L.stuName, L.father, L.examNo, L.regNo].forEach((s, i) => { cell(lefts[i], T, widths[i], 2 * H1, C.pri, HL); hdrText(s, lefts[i], T, widths[i], 2 * H1); });
-  cell(lefts[i0 + n - 1], T, n * dayW, H1, C.dk, HL); txt(L.daysPre + mName + " " + jy, lefts[i0 + n - 1] + n * dayW / 2, T + H1 / 2, 8, 700, Wc, "center", "rtl");
-  days.forEach((d, i) => { const x = lefts[i0 + i]; cell(x, T + H1, dayW, H1, d.isOff ? C.offH : C.pri, HL); txt(String(d.n), x + dayW / 2, T + H1 * 1.5, 8, 700, d.isOff ? C.goldD : Wc, "center", "ltr"); });
-  cell(lefts[t0 + 3], T, 29.5, H1, C.dk, HL); txt(L.sum, lefts[t0 + 3] + 29.5 / 2, T + H1 / 2, 8, 700, Wc, "center", "rtl");
+  groups.forEach((g, gi) => {
+    const gx = lefts[i0 + g.start + g.cnt - 1], gw = g.cnt * dayW, gName = mNames[g.jm - 1];
+    cell(gx, T, gw, H1, gi % 2 ? "#1A559C" : C.dk, HL);
+    let lbl = (multi ? "" : L.daysPre) + gName + " " + g.jy;
+    if (width(lbl, 8, 700) > gw - 1) lbl = gName + " " + g.jy;
+    if (width(lbl, 8, 700) > gw - 1) lbl = gName;
+    if (multi && width(lbl, 5, 700) > gw - 0.8) lbl = String(g.jm); // گروه خیلی باریک: شماره‌ی ماه
+    txt(lbl, gx + gw / 2, T + H1 / 2, 8, 700, Wc, "center", /^\d+$/.test(lbl) ? "ltr" : "rtl", gw - 0.8);
+  });
+  days.forEach((d, i) => { const x = lefts[i0 + i]; cell(x, T + H1, dayW, H1, d.isOff ? C.offH : C.pri, HL); txt(String(d.n), x + dayW / 2, T + H1 * 1.5, 8, 700, d.isOff ? C.goldD : Wc, "center", "ltr", dayW - 0.5); });
+  const tl0 = lefts[t0 + totW.length - 1]; cell(tl0, T, totSum, H1, C.dk, HL); txt(L.sum, tl0 + totSum / 2, T + H1 / 2, 8, 700, Wc, "center", "rtl", totSum - 0.8);
   const tc = [C.gp, C.ga, C.gl, C.gb];
-  [L.sumP, L.sumA, L.sumE, "%"].forEach((s, i) => { const x = lefts[t0 + i]; cell(x, T + H1, widths[t0 + i], H1, tc[i], HL); txt(s, x + widths[t0 + i] / 2, T + H1 * 1.5, 8, 700, Wc, "center", "rtl", widths[t0 + i] - 0.8); });
+  (isFa ? [L.sumP, L.sumA, L.sumE, "%"] : [L.sumP, L.sumA]).forEach((s, i) => { const x = lefts[t0 + i]; cell(x, T + H1, widths[t0 + i], H1, tc[i], HL); txt(s, x + widths[t0 + i] / 2, T + H1 * 1.5, 8, 700, Wc, "center", "rtl", widths[t0 + i] - 0.8); });
   cell(lefts[ni], T, notesW, 2 * H1, C.pri, HL); txt(L.notes, lefts[ni] + notesW / 2, T + H1, 8, 700, Wc, "center", "rtl", notesW - 0.8);
 
   const tp = dense ? 7.5 : 9, mp = dense ? 8 : 9.5, tcol = [C.tp, C.ta, C.tl];
   const bg = { p: C.bp, l: C.bd, a: C.ba, e: C.bl }, fg = { p: C.tp, l: C.td, a: C.ta, e: C.tl }, sh = { l: L.shL, e: L.shE };
   for (let r = 0; r < rows; r++) {
     const y = T + 2 * H1 + r * rh, cy = y + rh / 2, s = stu[r];
-    const cn = s ? getStudentMonthStats(s.id, jy, jm) : null, any = cn && cn.marked > 0, p2 = any ? cn.rate : "";
+    const cn = s ? getStudentRangeStats(s.id, days) : null, any = cn && cn.marked > 0, p2 = any ? cn.rate : "";
     if (r % 2) fillR(14, y, 269, rh, C.zebra);
     cell(lefts[0], y, widths[0], rh, C.idx); txt(String(r + 1), lefts[0] + widths[0] / 2, cy, tp, 700, C.pri, "center", "ltr");
     cell(lefts[1], y, widths[1], rh); if (s) txt(s.name, lefts[1] + widths[1] - 1.2, cy, tp, 600, C.ink, "right", "rtl", widths[1] - 2.4);
@@ -1727,10 +1785,10 @@ function exportMonthlyPDF(jy, jm, langMode) {
       if (v && fg[v]) {
         if (v === "l" || v === "e") fillRR(x + 0.45, y + 0.5, dayW - 0.9, rh - 1, Math.min(1, (rh - 1) / 2), bg[v]);
         if (v === "p" || v === "a") mark(v, x + dayW / 2, cy, Math.min(dayW, rh) * 0.21, fg[v], 0.5);
-        else txt(sh[v], x + dayW / 2, cy, mp, 700, fg[v], "center", "rtl");
+        else txt(sh[v], x + dayW / 2, cy, mp, 700, fg[v], "center", "rtl", dayW - 0.6);
       }
     });
-    [any ? (cn.p + cn.l) : "", any ? cn.a : "", any ? cn.e : "", any ? p2 + "%" : ""].forEach((t, i) => {
+    [any ? (cn.p + cn.l) : "", any ? cn.a : "", any ? cn.e : "", any ? p2 + "%" : ""].slice(0, totW.length).forEach((t, i) => {
       const x = lefts[t0 + i], w = widths[t0 + i]; cell(x, y, w, rh, ["#F0F9F3", "#FDF1EF", "#FEF7E6", null][i]);
       if (t === "") return;
       if (i < 3) txt(String(t), x + w / 2, cy, tp, 700, tcol[i], "center", "ltr", w - 0.8);
@@ -1743,11 +1801,15 @@ function exportMonthlyPDF(jy, jm, langMode) {
     cell(lefts[ni], y, notesW, rh);
   }
   stk(C.pri, 0.45, rect(14, T, 269, 2 * H1 + rows * rh));
+  groups.slice(0, -1).forEach(g => { // خط جداکننده‌ی ماه‌ها
+    const sx = f2(lefts[i0 + g.start + g.cnt - 1] * P);
+    stk(C.pri, 0.7, sx + " " + f2((210 - T) * P) + " m " + sx + " " + f2((210 - (T + 2 * H1 + rows * rh)) * P) + " l");
+  });
 
   const fy = 201;
   stk(C.cardLn, 0.2, f2(14 * P) + " " + f2((210 - fy + 4.2) * P) + " m " + f2(283 * P) + " " + f2((210 - fy + 4.2) * P) + " l");
   let xc = 283;
-  [["ح", C.tp, C.bp, L.legP], [L.shL, C.td, C.bd, L.legL], ["غ", C.ta, C.ba, L.legA], [L.shE, C.tl, C.bl, L.legE]].forEach(it => {
+  [["ح", C.tp, C.bp, L.legP], [L.shL, C.td, C.bd, L.legL], ["غ", C.ta, C.ba, L.legA], [L.shE, C.tl, C.bl, L.legE]].filter((it, ix) => isFa || ix === 0 || ix === 2).forEach(it => {
     fillRR(xc - 4.8, fy - 2.4, 4.8, 4.8, 1.2, it[2]);
     if (it[0] === "ح") mark("p", xc - 2.4, fy, 1.05, it[1], 0.5);
     else if (it[0] === "غ") mark("a", xc - 2.4, fy, 1.05, it[1], 0.5);
@@ -1766,10 +1828,72 @@ function exportMonthlyPDF(jy, jm, langMode) {
   const content = pre.join("\n") + "\n" + fills.join("\n") + "\n" + marks.join("\n") + "\n" + sk + texts.join("\n");
 
   showToast("در حال ساخت PDF رسمی...");
-  buildOfficialPdfBytes(content, used, `${L.title} — ${STATE.settings.className || "صنف"} (${mName} ${jy})`, logoObj, L.langTag).then(bytes => {
-    ppSave(bytes, `hazeri-${STATE.settings.className || "class"}-${jy}-${String(jm).padStart(2, "0")}.pdf`);
-    showToast(`گزارش رسمی PDF ماه ${mName} دانلود شد`, "ok");
+  buildOfficialPdfBytes(content, used, `${L.title} — ${STATE.settings.className || "صنف"} (${rangeLbl})`, logoObj, L.langTag).then(bytes => {
+    ppSave(bytes, `hazeri-${STATE.settings.className || "class"}-${multi || n < jMonthLen(d1.jy, d1.jm) ? fileKey(d1) + "-" + fileKey(d2) : d1.jy + "-" + pad2(d1.jm)}.pdf`);
+    showToast(`گزارش رسمی PDF دانلود شد (${fmtJFull(startISO)} تا ${fmtJFull(endISO)})`, "ok");
   }).catch(e => { console.error("PDF error:", e); showToast("خطا در تولید PDF؛ از دکمه چاپ استفاده کنید.", "bad"); });
+}
+
+/* ---- پنجره‌ی انتخاب بازه‌ی تاریخ برای PDF (حداکثر ۴۵ روز) ---- */
+function openPdfRangeModal(jy, jm, langMode) {
+  const MAXS = PDF_MAX_SPAN, MAXC = PDF_MAX_COLS, names = jMonthNames();
+  const dayOpts = (y, m, sel) => { let h = ""; for (let d = 1, len = jMonthLen(y, m); d <= len; d++) h += `<option value="${d}"${d === sel ? " selected" : ""}>${fa(d)}</option>`; return h; };
+  const monthOpts = sel => names.map((nm, i) => `<option value="${i + 1}"${i + 1 === sel ? " selected" : ""}>${esc(nm)}</option>`).join("");
+  const fieldHtml = (p, label, iso) => { const [y, m, d] = isoToJ(iso); return `<div class="field"><label class="field-lbl">${label}</label><div style="display:grid;grid-template-columns:78px 1fr 96px;gap:8px"><select class="sel" id="${p}D" aria-label="روز">${dayOpts(y, m, d)}</select><select class="sel" id="${p}M" aria-label="ماه">${monthOpts(m)}</select><input class="inp inp-ltr" id="${p}Y" type="number" min="1300" max="1600" value="${y}" aria-label="سال"></div></div>`; };
+  const s0 = jToISO(jy, jm, 1), e0 = jToISO(jy, jm, jMonthLen(jy, jm));
+  const title = (langMode === "ar" ? "PDF عربي" : "PDF فارسی") + " — انتخاب بازه‌ی تاریخ";
+  openModal({
+    title,
+    body: `<p style="margin:0 0 14px;color:var(--ink-2);font-size:.86rem;line-height:1.9">تاریخ شروع و پایان را انتخاب کنید؛ همه‌ی روزهای این بازه در <b>یک فایل PDF</b> می‌آید. بازه می‌تواند از یک ماه به ماه بعد برود (مثلاً ۱۳ عقرب تا ۱۳ قوس)، ولی تاریخ پایان حداکثر <b>${fa(MAXS)} روز</b> بعد از تاریخ شروع باشد.</p>
+      ${fieldHtml("pf", "از تاریخ", s0)}${fieldHtml("pt", "تا تاریخ", e0)}
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px"><span style="font-size:.76rem;color:var(--ink-3)">انتخاب سریع:</span>
+        <button type="button" class="btn btn-outline btn-xs" data-prp="month">ماه ${esc(names[jm - 1])}</button>
+        <button type="button" class="btn btn-outline btn-xs" data-prp="7">۷ روز</button>
+        <button type="button" class="btn btn-outline btn-xs" data-prp="15">۱۵ روز</button>
+        <button type="button" class="btn btn-outline btn-xs" data-prp="30">۳۰ روز</button>
+        <button type="button" class="btn btn-outline btn-xs" data-prp="45">۴۵ روز</button></div>
+      <div id="prInfo" role="status" aria-live="polite" style="padding:10px 12px;border-radius:var(--r-md);background:var(--surface-subtle);border:1px solid var(--border);font-size:.84rem;font-weight:700;line-height:1.8"></div>`,
+    footer: `<button type="button" class="btn btn-outline" id="prCancel">انصراف</button><button type="button" class="btn btn-primary" id="prOk">${ic("file-text", 15)}<span>ساخت PDF</span></button>`,
+    onMount: (root, close) => {
+      const q = id => $("#" + id, root);
+      const rd = p => ({ y: parseInt(q(p + "Y").value, 10), m: +q(p + "M").value, d: +q(p + "D").value });
+      const okY = y => Number.isFinite(y) && y >= 1300 && y <= 1600;
+      const getISO = p => { const v = rd(p); return okY(v.y) ? jToISO(v.y, v.m, Math.min(v.d, jMonthLen(v.y, v.m))) : null; };
+      const setISO = (p, iso) => { const [y, m, d] = isoToJ(iso); q(p + "Y").value = y; q(p + "M").value = m; q(p + "D").innerHTML = dayOpts(y, m, d); };
+      const fixDays = p => { const v = rd(p); if (okY(v.y)) q(p + "D").innerHTML = dayOpts(v.y, v.m, Math.min(v.d, jMonthLen(v.y, v.m))); };
+      let note = "";
+      const render = () => {
+        const s = getISO("pf"), e = getISO("pt"), info = q("prInfo"), n = s && e && e >= s ? daysBetweenISO(s, e) : 0, ok = !!(n && n <= MAXC);
+        let msg, col = "var(--ink)";
+        if (!s || !e) { msg = "سال را درست وارد کنید (۱۳۰۰ تا ۱۶۰۰)."; col = "var(--bad)"; }
+        else if (!n) { msg = "تاریخ پایان باید بعد از تاریخ شروع (یا برابر آن) باشد."; col = "var(--bad)"; }
+        else if (!ok) { msg = `فاصله‌ی شروع تا پایان ${fa(n - 1)} روز است؛ حداکثر ${fa(MAXS)} روز مجاز است. تاریخ پایان را زودتر یا شروع را دیرتر کنید.`; col = "var(--bad)"; }
+        else msg = `${fa(n)} روز در PDF — از ${fmtJFull(s)} تا ${fmtJFull(e)}`;
+        info.innerHTML = esc(msg) + (note ? `<div style="font-weight:600;font-size:.78rem;color:var(--warn)">${esc(note)}</div>` : "");
+        info.style.color = col; q("prOk").disabled = !ok;
+      };
+      const onChange = p => {
+        fixDays(p); note = "";
+        const s = getISO("pf"), e = getISO("pt");
+        // فقط وقتی «شروع» از «پایان» جلوتر رفت، پایان را هم‌تاریخ شروع می‌کنیم؛ هیچ‌وقت انتخاب کاربر را در میانه‌ی کار تغییر نمی‌دهیم
+        if (p === "pf" && s && e && e < s) { setISO("pt", s); note = "تاریخ پایان هم‌زمان با تاریخ شروع تنظیم شد؛ آن را تغییر دهید."; }
+        render();
+      };
+      ["pf", "pt"].forEach(p => { q(p + "D").addEventListener("change", () => onChange(p)); q(p + "M").addEventListener("change", () => onChange(p)); q(p + "Y").addEventListener("input", () => onChange(p)); });
+      $$("[data-prp]", root).forEach(b => b.addEventListener("click", () => {
+        note = "";
+        if (b.dataset.prp === "month") { setISO("pf", s0); setISO("pt", e0); }
+        else { const s = getISO("pf"); if (!s) return; setISO("pt", stepISO(s, +b.dataset.prp - 1)); }
+        render();
+      }));
+      q("prCancel").addEventListener("click", close);
+      const go = () => { const s = getISO("pf"), e = getISO("pt"); if (!s || !e || e < s || daysBetweenISO(s, e) > MAXC) return; close(); exportRangePDF(s, e, langMode); };
+      q("prOk").addEventListener("click", go);
+      q("pfY").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
+      q("ptY").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
+      render();
+    }
+  });
 }
 
 /* ==========================================================================
@@ -2205,8 +2329,8 @@ function renderMonthly(main) {
 
   $("#mPrev").addEventListener("click", () => { STATE.repJM--; if (STATE.repJM < 1) { STATE.repJM = 12; STATE.repJY--; } renderActiveView(); });
   $("#mNext").addEventListener("click", () => { STATE.repJM++; if (STATE.repJM > 12) { STATE.repJM = 1; STATE.repJY++; } renderActiveView(); });
-  $("#btnPdfFa").addEventListener("click", () => exportMonthlyPDF(jy, jm, "fa"));
-  $("#btnPdfAr").addEventListener("click", () => exportMonthlyPDF(jy, jm, "ar"));
+  $("#btnPdfFa").addEventListener("click", () => openPdfRangeModal(jy, jm, "fa"));
+  $("#btnPdfAr").addEventListener("click", () => openPdfRangeModal(jy, jm, "ar"));
   $("#btnCsvM").addEventListener("click", () => exportMonthlyCSV(jy, jm));
   $("#btnPrintM").addEventListener("click", () => { $("#pp-root").innerHTML = buildPrintSheetHtml(jy, jm); window.print(); });
   $("#btnCopyM").addEventListener("click", () => {

@@ -2511,6 +2511,21 @@ function renderSettingsInstitute(root) {
 /* ==========================================================================
    12. BOOTSTRAP & FIREBASE AUTH (hazeri-770f9, teachers/{uid})
    ========================================================================== */
+/* ---- تشخیص علت قطع اتصال: اینترنت واقعی یا مسدودسازی توسط Ad-blocker (Cromite/uBlock/Brave) ---- */
+async function diagnoseNetwork() {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "دستگاه به اینترنت وصل نیست.";
+  const probes = {
+    "ورود (Firebase Auth)": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword",
+    "پایگاه‌داده (Firestore)": "https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/channel"
+  };
+  const blocked = [];
+  await Promise.all(Object.keys(probes).map(async n => {
+    try { await fetch(probes[n], { mode: "no-cors", cache: "no-store" }); } catch (e) { blocked.push(n); }
+  }));
+  if (!blocked.length) return "";
+  return "اینترنت وصل است، اما مرورگر درخواست «" + blocked.join(" و ") + "» را مسدود کرده است. مسدودکنندهٔ تبلیغات مرورگر (مثل Cromite) را برای این سایت خاموش کنید و صفحه را تازه کنید.";
+}
+
 function showView(name) { $("#splash").hidden = name !== "splash"; $("#loginView").hidden = name !== "login"; $("#appShell").hidden = name !== "app"; }
 function authErrorMsg(code) { return code === "auth/network-request-failed" ? "اتصال به اینترنت برقرار نیست." : code === "auth/too-many-requests" ? "تلاش‌های زیاد؛ چند دقیقه بعد دوباره امتحان کنید." : "ایمیل یا رمز عبور اشتباه است."; }
 
@@ -2545,7 +2560,7 @@ function bindGlobalListeners() {
     if (!em || !pw) { err.textContent = "لطفاً ایمیل و رمز عبور خود را وارد کنید."; return; }
     STATE.inFlight.add("login"); btn.disabled = true;
     try { await FB.m[1].signInWithEmailAndPassword(FB.auth, em, pw); }
-    catch (ex) { err.textContent = authErrorMsg(ex && ex.code); }
+    catch (ex) { err.textContent = authErrorMsg(ex && ex.code); if (ex && ex.code === "auth/network-request-failed") diagnoseNetwork().then(msg => { if (msg) err.textContent = msg; }); }
     finally { STATE.inFlight.delete("login"); btn.disabled = false; }
   });
 }
@@ -2569,7 +2584,7 @@ async function boot() {
     return;
   }
 
-  const app = m[0].initializeApp(FIREBASE_CONFIG), auth = m[1].getAuth(app), db = m[2].getFirestore(app);
+  const app = m[0].initializeApp(FIREBASE_CONFIG), auth = m[1].getAuth(app), db = m[2].initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
   FB = { m, app, auth, db };
 
   $("#logoutBtn").addEventListener("click", () => {
@@ -2604,6 +2619,7 @@ async function boot() {
       console.error("Snapshot error:", err);
       STATE.syncState = "err"; STATE.ready = true; renderAll();
       showToast("خطا در دریافت زنده اطلاعات از سرور", "bad");
+      diagnoseNetwork().then(msg => { if (msg) showToast(msg, "bad"); });
     });
   });
 }

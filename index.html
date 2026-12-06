@@ -876,6 +876,31 @@ img { max-width: 100%; height: auto; display: block; }
   .st-btn { min-height: 42px; }
 }
 
+/* ----- Monthly report ----- */
+.m-legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: .74rem; font-weight: 600; color: var(--ink-3); }
+.m-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.m-legend .m-cell { margin: 0; width: 22px; height: 22px; font-style: normal; }
+.matrix-tbl th { text-align: center; }
+.matrix-tbl th.sticky-col { text-align: right; }
+.matrix-tbl tbody tr:nth-child(even) td:not(.sticky-col) { background: color-mix(in srgb, var(--surface-subtle) 55%, transparent); }
+.matrix-tbl td, .matrix-tbl th { white-space: nowrap; }
+.matrix-tbl td:not(.sticky-col):not(:has(.m-cell)) { text-align: center; }
+.matrix-tbl th:nth-child(5), .matrix-tbl td:nth-child(5) { border-left: 1px solid var(--border-strong); }
+.rep-actions { gap: 8px; }
+
+@media (max-width: 640px) {
+  .rep-actions { display: grid; grid-template-columns: repeat(6, 1fr); width: 100%; }
+  .rep-actions .btn { width: 100%; min-height: 42px; justify-content: center; padding-inline: 6px; }
+  .rep-actions #btnPdfFa, .rep-actions #btnPdfAr { grid-column: span 3; }
+  .rep-actions #btnCsvM, .rep-actions #btnPrintM, .rep-actions #btnCopyM { grid-column: span 2; }
+  .rep-kpi .kpi-card { justify-content: space-between; }
+  .card-head { margin-bottom: 12px; }
+  .m-legend { gap: 10px; }
+  .matrix-tbl th.sticky-col, .matrix-tbl td.sticky-col { min-width: 124px; max-width: 124px; }
+  .matrix-tbl td.sticky-col .stu-name-btn { white-space: normal; text-align: right; line-height: 1.5; }
+  .matrix-tbl th, .matrix-tbl td { padding-inline: 8px; }
+}
+
 /* ===== Print Styles ===== */
 #pp-root { display: none; }
 @media print {
@@ -2363,16 +2388,16 @@ function renderMonthly(main) {
         <div class="date-btn" style="cursor:default">${ic("calendar", 16)}<span>${esc(mName)} ${fa(jy)}</span></div>
         <button type="button" class="btn btn-ghost btn-icon sm" id="mNext" aria-label="ماه بعد">${ic("chevron-left", 18)}</button>
       </div>
-      <div class="toolbar-grp">
-        <button type="button" class="btn btn-primary btn-sm" id="btnPdfFa">${ic("file-text", 15)}<span>PDF رسمی (فارسی)</span></button>
-        <button type="button" class="btn btn-soft btn-sm" id="btnPdfAr">${ic("file-text", 15)}<span>PDF عربي (كشف الحضور)</span></button>
-        <button type="button" class="btn btn-outline btn-sm" id="btnCsvM">${ic("download", 15)}<span>Excel (CSV)</span></button>
+      <div class="toolbar-grp rep-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="btnPdfFa">${ic("file-text", 15)}<span>PDF فارسی</span></button>
+        <button type="button" class="btn btn-soft btn-sm" id="btnPdfAr">${ic("file-text", 15)}<span>PDF عربي</span></button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCsvM">${ic("download", 15)}<span>Excel</span></button>
         <button type="button" class="btn btn-outline btn-sm" id="btnPrintM">${ic("printer", 15)}<span>چاپ</span></button>
         <button type="button" class="btn btn-outline btn-sm" id="btnCopyM">${ic("copy", 15)}<span>کپی خلاصه</span></button>
       </div>
     </div>
 
-    <div class="kpi-grid">
+    <div class="kpi-grid rep-kpi">
       <div class="kpi-card"><div class="kpi-top"><span class="kpi-lbl">میانگین حضور ماه</span><div class="kpi-ic ok">${ic("check-circle", 18)}</div></div><div class="kpi-val">${fa(avg)}٪</div><div class="prog-track"><div class="prog-fill ok" style="width:${avg}%"></div></div></div>
       <div class="kpi-card"><div class="kpi-top"><span class="kpi-lbl">حضور و تاخیر</span><div class="kpi-ic">${ic("clipboard-check", 18)}</div></div><div class="kpi-val">${fa(totP)} <span style="font-size:.84rem;color:var(--warn)">(${fa(totL)} تاخیر)</span></div></div>
       <div class="kpi-card"><div class="kpi-top"><span class="kpi-lbl">مجموع غیبت‌ها</span><div class="kpi-ic bad">${ic("alert-triangle", 18)}</div></div><div class="kpi-val">${fa(totA)} <span style="font-size:.84rem;color:var(--exc)">(${fa(totE)} رخصت)</span></div></div>
@@ -2382,8 +2407,8 @@ function renderMonthly(main) {
     <div class="card" style="margin-bottom:18px"><div class="card-head"><div><h3 class="card-title">روند روزانه حضور در ماه ${esc(mName)}</h3></div></div><div class="chart-box sm"><canvas id="chMonthTrend"></canvas></div></div>
 
     <div class="card">
-      <div class="card-head"><div><h3 class="card-title">ماتریس جامع حضور و غیاب ماه</h3><p class="card-sub">روی نام هر شاگرد کلیک کنید تا کارنامه فردی نمایش داده شود</p></div></div>
-      ${STATE.students.length ? `<div class="tbl-wrap"><table class="tbl matrix-tbl"><thead><tr><th class="sticky-col">نام شاگرد</th>${dates.map(d => `<th style="text-align:center;padding:8px 5px">${fa(d.jd)}</th>`).join("")}<th>حاضر</th><th>تاخیر</th><th>غایب</th><th>درصد</th></tr></thead><tbody>${stuStats.map(({ stu, st }, idx) => `<tr><td class="sticky-col"><button type="button" class="stu-name-btn" data-mstu="${esc(stu.id)}" style="font-size:.82rem"><span>${fa(idx + 1)}. ${esc(stu.name)}</span>${st.marked > 0 && st.a === 0 && st.l === 0 ? `<span class="badge badge-ok" style="padding:1px 5px;font-size:.65rem">★</span>` : ""}</button></td>${dates.map(d => { const v = (STATE.att[d.iso] && STATE.att[d.iso][stu.id]) || ""; return `<td style="padding:4px 3px;text-align:center"><div class="m-cell m-${v || "u"}">${symMap[v] || "·"}</div></td>`; }).join("")}<td><strong style="color:var(--ok)">${fa(st.p)}</strong></td><td><strong style="color:var(--warn)">${fa(st.l)}</strong></td><td><strong style="color:var(--bad)">${fa(st.a)}</strong></td><td><span class="badge ${st.rate >= 85 ? "badge-ok" : st.rate >= 65 ? "badge-warn" : "badge-bad"}">${fa(st.rate)}٪</span></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty"><p>شاگردی ثبت نشده است.</p></div>`}
+      <div class="card-head"><div><h3 class="card-title">ماتریس جامع حضور و غیاب ماه</h3><p class="card-sub">روی نام هر شاگرد کلیک کنید تا کارنامه فردی نمایش داده شود</p></div><div class="m-legend" aria-label="راهنمای علامت‌ها"><span><i class="m-cell m-p">ح</i>حاضر</span><span><i class="m-cell m-l">ت</i>تاخیر</span><span><i class="m-cell m-a">غ</i>غایب</span><span><i class="m-cell m-e">ر</i>رخصت</span></div></div>
+      ${STATE.students.length ? `<div class="tbl-wrap"><table class="tbl matrix-tbl"><thead><tr><th class="sticky-col">نام شاگرد</th><th>درصد</th><th>حاضر</th><th>تاخیر</th><th>غایب</th>${dates.map(d => `<th style="text-align:center;padding:8px 5px">${fa(d.jd)}</th>`).join("")}</tr></thead><tbody>${stuStats.map(({ stu, st }, idx) => `<tr><td class="sticky-col"><button type="button" class="stu-name-btn" data-mstu="${esc(stu.id)}" style="font-size:.82rem"><span>${fa(idx + 1)}. ${esc(stu.name)}</span>${st.marked > 0 && st.a === 0 && st.l === 0 ? `<span class="badge badge-ok" style="padding:1px 5px;font-size:.65rem">★</span>` : ""}</button></td><td><span class="badge ${st.rate >= 85 ? "badge-ok" : st.rate >= 65 ? "badge-warn" : "badge-bad"}">${fa(st.rate)}٪</span></td><td><strong style="color:var(--ok)">${fa(st.p)}</strong></td><td><strong style="color:var(--warn)">${fa(st.l)}</strong></td><td><strong style="color:var(--bad)">${fa(st.a)}</strong></td>${dates.map(d => { const v = (STATE.att[d.iso] && STATE.att[d.iso][stu.id]) || ""; return `<td style="padding:4px 3px;text-align:center"><div class="m-cell m-${v || "u"}">${symMap[v] || "·"}</div></td>`; }).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="empty"><p>شاگردی ثبت نشده است.</p></div>`}
     </div>`;
 
   $("#mPrev").addEventListener("click", () => { STATE.repJM--; if (STATE.repJM < 1) { STATE.repJM = 12; STATE.repJY--; } renderActiveView(); });

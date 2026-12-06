@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1628">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="دفتر حاضری هوشمند روزانه با تقویم شمسی، ثبت ساعت ورود و خروج، داشبورد آماری و گزارش رسمی PDF فارسی و عربی">
+<meta name="description" content="دفتر حاضری هوشمند روزانه با تقویم شمسی، داشبورد آماری و گزارش رسمی PDF فارسی و عربی">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>دفتر حاضری — نسخه هوشمند تک‌صنفی</title>
@@ -596,7 +596,7 @@ img { max-width: 100%; height: auto; display: block; }
 .cal-day.has::after { content: ""; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--ok-solid); }
 .cal-day.sel.has::after { background: #fff; }
 
-/* ===== Daily Attendance List & Arrival/Departure Time Pill ===== */
+/* ===== Daily Attendance List ===== */
 .att-list { display: flex; flex-direction: column; gap: 9px; }
 .att-row {
   background: var(--surface); border: 1px solid var(--border);
@@ -624,14 +624,6 @@ img { max-width: 100%; height: auto; display: block; }
 }
 .stu-name-btn:hover { color: var(--primary); }
 .stu-sub { font-size: .74rem; color: var(--ink-3); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 2px; }
-
-.time-pill {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border-strong);
-  background: var(--surface-subtle); color: var(--ink-2);
-  font-size: .72rem; font-weight: 700;
-}
-.time-pill:hover { border-color: var(--primary); color: var(--primary); }
 
 .att-btns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .st-btn {
@@ -800,6 +792,90 @@ img { max-width: 100%; height: auto; display: block; }
   .login-card { padding: 26px 20px; }
 }
 
+/* ==========================================================================
+   POLISH LAYER — refined surfaces, status cues, and a proper mobile layout
+   ========================================================================== */
+.topbar { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+.tb-right { flex: 1; }
+.tb-title { font-size: 1.08rem; letter-spacing: -.01em; }
+.tb-class { display: none; font-size: .74rem; font-weight: 600; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sync-pill { min-height: 34px; }
+.kpi-val { font-weight: 800; }
+.kpi-card, .card { border-radius: var(--r-xl); }
+.kpi-card:hover { transform: none; box-shadow: var(--shadow-sm); }
+
+/* Attendance rows: status stripe follows the corner radius; avatar + buttons carry the status colour */
+.att-list { gap: 10px; }
+.att-row { border-radius: 14px; padding: 12px 14px; }
+.att-row.st-p, .att-row.st-l, .att-row.st-a, .att-row.st-e { border-right: 1px solid var(--border); }
+.att-row.st-p { box-shadow: inset -3px 0 0 var(--ok-solid); }
+.att-row.st-l { box-shadow: inset -3px 0 0 var(--warn-solid); }
+.att-row.st-a { box-shadow: inset -3px 0 0 var(--bad-solid); }
+.att-row.st-e { box-shadow: inset -3px 0 0 var(--exc-solid); }
+.att-row.st-p:hover { box-shadow: inset -3px 0 0 var(--ok-solid), var(--shadow-sm); }
+.att-row.st-l:hover { box-shadow: inset -3px 0 0 var(--warn-solid), var(--shadow-sm); }
+.att-row.st-a:hover { box-shadow: inset -3px 0 0 var(--bad-solid), var(--shadow-sm); }
+.att-row.st-e:hover { box-shadow: inset -3px 0 0 var(--exc-solid), var(--shadow-sm); }
+.att-row.st-p .stu-av { background: var(--ok-bg); color: var(--ok); }
+.att-row.st-l .stu-av { background: var(--warn-bg); color: var(--warn); }
+.att-row.st-a .stu-av { background: var(--bad-bg); color: var(--bad); }
+.att-row.st-e .stu-av { background: var(--exc-bg); color: var(--exc); }
+.stu-wa { margin-right: auto; flex-shrink: 0; }
+.st-btn { border-radius: 10px; gap: 6px; }
+.st-btn::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); opacity: .55; flex-shrink: 0; }
+.st-btn[data-val="p"]::before { background: var(--ok-solid); opacity: 1; }
+.st-btn[data-val="l"]::before { background: var(--warn-solid); opacity: 1; }
+.st-btn[data-val="a"]::before { background: var(--bad-solid); opacity: 1; }
+.st-btn[data-val="e"]::before { background: var(--exc-solid); opacity: 1; }
+.st-btn[class*="on-"]::before { background: #fff; }
+.st-btn[class*="on-"] { box-shadow: 0 4px 10px -4px rgba(15, 23, 42, .35); }
+
+.nav-item.active { box-shadow: inset -3px 0 0 var(--primary); }
+.bnav-btn { transition: background .15s var(--ease), color .15s var(--ease); }
+.bnav-btn.active { background: var(--primary-soft); }
+
+@media (max-width: 960px) {
+  .topbar { padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px; gap: 10px; }
+  .tb-right { gap: 10px; }
+}
+
+@media (max-width: 640px) {
+  /* Top bar: menu · title + class name · sync dot · theme. The long pill and sub-line are replaced by one short class line. */
+  #classPill, .tb-sub { display: none; }
+  .tb-class { display: block; }
+  .tb-title { font-size: 1.02rem; line-height: 1.4; }
+  .tb-left { gap: 6px; }
+  .sync-pill { width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; border-radius: 10px; }
+  .sync-dot { width: 9px; height: 9px; }
+
+  /* Toolbars */
+  .toolbar { gap: 8px; margin-bottom: 12px; }
+  .toolbar > .date-bar { width: 100%; }
+  .toolbar > .date-bar .date-btn { flex: 1; justify-content: center; }
+  .toolbar > .toolbar-grp.act-grid { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 8px; }
+  .toolbar > .toolbar-grp.act-grid .btn { width: 100%; min-height: 42px; justify-content: center; padding-inline: 8px; }
+  .toolbar > .search-wrap { min-width: 0; max-width: none; flex: 1 1 100%; }
+  .toolbar > .pill-tabs { width: 100%; }
+  .toolbar > .pill-tabs .pill-tab { flex: 1; padding: 7px 6px; }
+  .cal-pop { left: 0; right: 0; width: auto; }
+
+  /* Summary card */
+  .card { padding: 16px; }
+
+  /* KPI cards */
+  .kpi-card { gap: 8px; }
+  .kpi-top { align-items: flex-start; }
+  .kpi-lbl { font-size: .74rem; line-height: 1.55; }
+  .kpi-ic { width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0; }
+  .kpi-foot { flex-direction: column; align-items: flex-start; gap: 1px; }
+
+  /* Student rows */
+  .att-row { padding: 12px; gap: 10px; }
+  .stu-info { min-width: 0; width: 100%; }
+  .att-btns { gap: 6px; }
+  .st-btn { min-height: 42px; }
+}
+
 /* ===== Print Styles ===== */
 #pp-root { display: none; }
 @media print {
@@ -836,11 +912,11 @@ img { max-width: 100%; height: auto; display: block; }
       <div class="showcase-hero">
         <div class="showcase-pill">نسخه اختصاصی تک‌صنفی · همگام‌سازی زنده ابری</div>
         <h1>ثبت سریع حاضری روزانه، تحلیل ماهانه و گزارش رسمی PDF در یک نگاه</h1>
-        <p>ثبت حضور، تاخیر، غیبت و رخصت همراه با ساعت ورود و خروج، هشدار هوشمند غیبت‌های متوالی، پیام واتساپ به والدین و خروجی رسمی A4 PDF به دو زبان فارسی و عربی.</p>
+        <p>ثبت حضور، تاخیر، غیبت و رخصت، هشدار هوشمند غیبت‌های متوالی، پیام واتساپ به والدین و خروجی رسمی A4 PDF به دو زبان فارسی و عربی.</p>
         <div class="showcase-feats">
           <div class="showcase-feat">
             <div class="feat-ic" data-ic="clipboard-check"></div>
-            <div><strong>حاضری سریع و دقیق:</strong> ثبت با یک کلیک، حالت نوبتی صفحه‌کلید و ثبت ساعت ورود و خروج</div>
+            <div><strong>حاضری سریع و دقیق:</strong> ثبت با یک کلیک و حالت نوبتی صفحه‌کلید</div>
           </div>
           <div class="showcase-feat">
             <div class="feat-ic" data-ic="bar-chart-3"></div>
@@ -939,6 +1015,7 @@ img { max-width: 100%; height: auto; display: block; }
         <div class="tb-title-wrap">
           <h2 id="pageTitle" class="tb-title">داشبورد صنف</h2>
           <div id="pageSub" class="tb-sub">آمار زنده و وضعیت حضور شاگردان</div>
+          <div id="tbClass" class="tb-class"></div>
         </div>
       </div>
 
@@ -1118,7 +1195,6 @@ const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => "s_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
 const fa = v => String(v == null ? "" : v).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
-const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const safeLogoUrl = u => (typeof u === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u)) ? u : "";
@@ -1937,7 +2013,7 @@ function navItems() {
   const st = getDayStats(STATE.today);
   return [
     { id: "dash", label: "داشبورد صنف", sub: "آمار زنده روزانه و ماهانه، نمودار روند و جستجو", ic: "layout-dashboard" },
-    { id: "day", label: "حاضری روزانه", sub: "ثبت سریع حضور، غیبت و ساعت ورود و خروج", ic: "clipboard-check", badge: st.unmarked ? fa(st.unmarked) : "" },
+    { id: "day", label: "حاضری روزانه", sub: "ثبت سریع حضور، تاخیر، غیبت و رخصت", ic: "clipboard-check", badge: st.unmarked ? fa(st.unmarked) : "" },
     { id: "month", label: "گزارش ماهانه", sub: "تحلیل ماهانه، ماتریس جامع و PDF رسمی فارسی و عربی", ic: "bar-chart-3" },
     { id: "settings", label: "شاگردان و تنظیمات", sub: "مدیریت فهرست شاگردان، مشخصات صنف و پشتیبان‌گیری", ic: "settings", badge: fa(STATE.students.length) }
   ];
@@ -1951,6 +2027,7 @@ function renderShellChrome() {
   const cur = items.find(i => i.id === STATE.tab) || items[0];
   $("#pageTitle").textContent = cur.label; $("#pageSub").textContent = cur.sub;
   $("#classPill").textContent = (STATE.settings.className || "صنف اصلی") + " (" + fa(STATE.students.length) + " نفر)";
+  $("#tbClass").textContent = (STATE.settings.className || "صنف اصلی") + " (" + fa(STATE.students.length) + " نفر)";
 
   $("#sbNav").innerHTML = `<div class="sb-sec-lbl">منوی اصلی</div>` + items.map((it, idx) => `
     <button type="button" class="nav-item ${STATE.tab === it.id ? "active" : ""}" data-tab="${it.id}" aria-current="${STATE.tab === it.id ? "page" : "false"}" title="کلید میانبر: Alt+${idx + 1}">
@@ -1993,10 +2070,10 @@ function renderDashboard(main) {
   mDates.forEach(d => { const ds = getDayStats(d.iso); mP += ds.p + ds.l; mM += ds.marked; });
   const mRate = mM ? Math.round((mP / mM) * 100) : 0;
 
-  const rec = STATE.att[iso] || {}, tRec = STATE.attTimes[iso] || {}, atRisk = [], allDay = [];
+  const rec = STATE.att[iso] || {}, atRisk = [], allDay = [];
   STATE.students.forEach(s => {
-    const status = rec[s.id] || "u", tm = tRec[s.id] || {};
-    allDay.push({ stu: s, status, timeIn: tm.in || "", timeOut: tm.out || "" });
+    const status = rec[s.id] || "u";
+    allDay.push({ stu: s, status });
     const ms = getStudentMonthStats(s.id, jy, jm), streak = getConsecutiveAbsences(s.id, iso);
     if (ms.a >= warnLim || streak >= 2) atRisk.push({ stu: s, absMonth: ms.a, streak });
   });
@@ -2015,7 +2092,7 @@ function renderDashboard(main) {
         <button type="button" class="btn btn-ghost btn-icon sm" id="dNext" aria-label="روز بعد">${ic("chevron-left", 18)}</button>
         ${iso !== STATE.today ? `<button type="button" class="btn btn-soft btn-xs" id="dJumpToday">امروز</button>` : ""}
       </div>
-      <div class="toolbar-grp">
+      <div class="toolbar-grp act-grid">
         <button type="button" class="btn btn-outline btn-sm" id="btnCopyDaySum">${ic("copy", 15)}<span>کپی گزارش روزانه</span></button>
         <button type="button" class="btn btn-primary btn-sm" id="btnGoRoll">${ic("clipboard-check", 15)}<span>ثبت حاضری امروز</span></button>
       </div>
@@ -2042,7 +2119,7 @@ function renderDashboard(main) {
             <select class="sel" id="dashStuStatus" style="width:auto;min-height:36px;padding:5px 10px;font-size:.79rem"><option value="all" ${STATE.dashStuStatus === "all" ? "selected" : ""}>همه</option><option value="p" ${STATE.dashStuStatus === "p" ? "selected" : ""}>حاضر</option><option value="l" ${STATE.dashStuStatus === "l" ? "selected" : ""}>تاخیر</option><option value="a" ${STATE.dashStuStatus === "a" ? "selected" : ""}>غایب</option><option value="e" ${STATE.dashStuStatus === "e" ? "selected" : ""}>رخصت</option><option value="u" ${STATE.dashStuStatus === "u" ? "selected" : ""}>ثبت‌نشده</option></select>
           </div>
         </div>
-        ${stuPage.items.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>شاگرد</th><th>وضعیت</th><th>ورود/خروج</th><th>کارنامه</th></tr></thead><tbody>${stuPage.items.map(it => `<tr><td><strong>${esc(it.stu.name)}</strong></td><td>${stBadge[it.status]}</td><td style="font-size:.77rem">${it.timeIn ? fa(it.timeIn) + (it.timeOut ? "–" + fa(it.timeOut) : "") : "—"}</td><td><button type="button" class="btn btn-outline btn-xs" data-dstu="${esc(it.stu.id)}">مشاهده</button></td></tr>`).join("")}</tbody></table></div>${renderPagerHtml(stuPage, "data-dspg")}` : `<div class="empty" style="padding:20px"><p>شاگردی یافت نشد.</p></div>`}
+        ${stuPage.items.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>شاگرد</th><th>وضعیت</th><th>کارنامه</th></tr></thead><tbody>${stuPage.items.map(it => `<tr><td><strong>${esc(it.stu.name)}</strong></td><td>${stBadge[it.status]}</td><td><button type="button" class="btn btn-outline btn-xs" data-dstu="${esc(it.stu.id)}">مشاهده</button></td></tr>`).join("")}</tbody></table></div>${renderPagerHtml(stuPage, "data-dspg")}` : `<div class="empty" style="padding:20px"><p>شاگردی یافت نشد.</p></div>`}
       </div>
 
       <div class="card">
@@ -2076,7 +2153,7 @@ function renderDashboard(main) {
    ========================================================================== */
 function renderDaily(main) {
   const iso = STATE.date, st = getDayStats(iso), pct = st.total ? Math.round((st.marked / st.total) * 100) : 0;
-  const rec = STATE.att[iso] || {}, tRec = STATE.attTimes[iso] || {}, topicVal = STATE.topics[iso] || "";
+  const rec = STATE.att[iso] || {}, topicVal = STATE.topics[iso] || "";
   const isOffDay = isoWdMon0(iso) === Number(STATE.settings.offDay);
   const q = STATE.daySearch.trim().toLowerCase();
   const filtered = STATE.students.filter(s => {
@@ -2099,7 +2176,7 @@ function renderDaily(main) {
         ${iso !== STATE.today ? `<button type="button" class="btn btn-soft btn-xs" id="dayToday">امروز</button>` : ""}
         ${STATE.calOpen ? renderJalaliPopover() : ""}
       </div>
-      <div class="toolbar-grp">
+      <div class="toolbar-grp act-grid">
         <button type="button" class="btn btn-ok btn-sm" id="btnAllPresent" ${!STATE.students.length ? "disabled" : ""}>${ic("check-circle", 15)}<span>حاضر کردن همه</span></button>
         <button type="button" class="btn btn-outline btn-sm" id="btnCopyPrev" ${!STATE.students.length ? "disabled" : ""}>${ic("copy", 15)}<span>کپی از روز قبل</span></button>
         <button type="button" class="btn btn-soft btn-sm" id="btnRapid" ${!STATE.students.length ? "disabled" : ""}>${ic("zap", 15)}<span>حاضری سریع</span></button>
@@ -2132,7 +2209,7 @@ function renderDaily(main) {
     </div>
 
     ${!STATE.students.length ? `<div class="card"><div class="empty"><div class="empty-ic">${ic("user-plus", 26)}</div><h3>هنوز شاگردی ثبت نشده است</h3><p>از بخش «شاگردان و تنظیمات» نام شاگردان را به‌صورت تکی یا گروهی از اکسل وارد کنید.</p><button type="button" class="btn btn-primary" id="goAddStudents">افزودن شاگردان</button></div></div>` : !pg.items.length ? `<div class="card"><div class="empty"><h3>شاگردی با این فیلتر یافت نشد</h3></div></div>` : `
-      <div class="att-list" id="attList">${pg.items.map((s, idx) => renderStudentRow(s, pg.start + idx, rec[s.id] || "", tRec[s.id] || {}, iso)).join("")}</div>
+      <div class="att-list" id="attList">${pg.items.map((s, idx) => renderStudentRow(s, pg.start + idx, rec[s.id] || "", iso)).join("")}</div>
       ${renderPagerHtml(pg, "data-daypg")}`}
   `;
 
@@ -2148,8 +2225,8 @@ function renderDaily(main) {
   }
   $("#dayTopicInp").addEventListener("change", e => { const v = e.target.value.trim(); if (v) STATE.topics[iso] = v; else delete STATE.topics[iso]; markDirty(); showToast("یادداشت جلسه ذخیره شد", "ok"); });
   $("#btnAllPresent").addEventListener("click", () => {
-    STATE.att[iso] = STATE.att[iso] || {}; STATE.attTimes[iso] = STATE.attTimes[iso] || {}; const hm = nowHM();
-    let changed = 0; STATE.students.forEach(s => { if (!STATE.att[iso][s.id]) { STATE.att[iso][s.id] = "p"; if (!STATE.attTimes[iso][s.id]) STATE.attTimes[iso][s.id] = { in: hm, out: "" }; changed++; } });
+    STATE.att[iso] = STATE.att[iso] || {};
+    let changed = 0; STATE.students.forEach(s => { if (!STATE.att[iso][s.id]) { STATE.att[iso][s.id] = "p"; changed++; } });
     if (!changed) STATE.students.forEach(s => { STATE.att[iso][s.id] = "p"; });
     markDirty(); renderAll(); showToast("همه شاگردان حاضر ثبت شدند", "ok");
   });
@@ -2171,17 +2248,15 @@ function renderDaily(main) {
     const btn = e.target.closest("[data-act]"); if (!btn) return;
     const sid = btn.dataset.sid, act = btn.dataset.act, stu = STATE.students.find(x => x.id === sid); if (!stu) return;
     if (act === "profile") { openStudentProfileModal(stu); return; }
-    if (act === "time") { openTimeModal(stu, iso); return; }
     if (act === "st") {
       const val = btn.dataset.val;
-      STATE.att[iso] = STATE.att[iso] || {}; STATE.attTimes[iso] = STATE.attTimes[iso] || {};
+      STATE.att[iso] = STATE.att[iso] || {};
       if (STATE.att[iso][sid] === val) delete STATE.att[iso][sid];
-      else { STATE.att[iso][sid] = val; if ((val === "p" || val === "l") && !(STATE.attTimes[iso][sid] && STATE.attTimes[iso][sid].in)) STATE.attTimes[iso][sid] = { in: nowHM(), out: "" }; }
+      else STATE.att[iso][sid] = val;
       markDirty();
-      const row = btn.closest(".att-row"), cur = STATE.att[iso][sid] || "", tm = STATE.attTimes[iso][sid] || {};
+      const row = btn.closest(".att-row"), cur = STATE.att[iso][sid] || "";
       row.className = "att-row" + (cur ? " st-" + cur : "");
       $$(".st-btn", row).forEach(sb => { const sv = sb.dataset.val; sb.className = "st-btn" + (cur === sv ? " on-" + sv : ""); sb.setAttribute("aria-pressed", String(cur === sv)); });
-      const tp = row.querySelector("[data-act='time']"); if (tp) tp.innerHTML = `${ic("clock", 12)}<span>${tm.in ? fa(tm.in) + (tm.out ? "–" + fa(tm.out) : "") : "ساعت"}</span>`;
       const ns = getDayStats(iso), np = ns.total ? Math.round((ns.marked / ns.total) * 100) : 0;
       if ($("#dayProgBadge")) $("#dayProgBadge").textContent = `${fa(ns.marked)} از ${fa(ns.total)} ثبت شده (${fa(np)}٪)`;
       if ($("#dayProgFill")) $("#dayProgFill").style.width = np + "%";
@@ -2191,9 +2266,8 @@ function renderDaily(main) {
   });
 }
 
-function renderStudentRow(s, idx, val, tm, iso) {
+function renderStudentRow(s, idx, val, iso) {
   const streak = getConsecutiveAbsences(s.id, iso), waUrl = s.phone ? buildWhatsAppUrl(s.phone, formatWaMsg(s, iso)) : "";
-  const timeLbl = tm && tm.in ? fa(tm.in) + (tm.out ? "–" + fa(tm.out) : "") : "ساعت";
   return `
     <div class="att-row ${val ? "st-" + val : ""}">
       <div class="stu-info">
@@ -2202,17 +2276,16 @@ function renderStudentRow(s, idx, val, tm, iso) {
           <button type="button" class="stu-name-btn" data-act="profile" data-sid="${esc(s.id)}"><span>${esc(s.name)}</span></button>
           <div class="stu-sub">
             ${s.father ? `<span>فرزند ${esc(s.father)}</span>` : ""}${s.reg ? `<span>ثبت: ${fa(s.reg)}</span>` : ""}
-            <button type="button" class="time-pill" data-act="time" data-sid="${esc(s.id)}" title="ثبت یا ویرایش ساعت ورود و خروج">${ic("clock", 12)}<span>${timeLbl}</span></button>
             ${streak >= 2 ? `<span class="badge badge-bad">${fa(streak)} روز غیبت متوالی</span>` : ""}
           </div>
         </div>
+        ${waUrl ? `<a class="btn btn-outline btn-icon sm stu-wa" href="${esc(waUrl)}" target="_blank" rel="noopener" title="ارسال واتساپ" aria-label="ارسال واتساپ">${ic("message-circle", 15)}</a>` : ""}
       </div>
       <div class="att-btns">
         <button type="button" class="st-btn ${val === "p" ? "on-p" : ""}" data-act="st" data-sid="${esc(s.id)}" data-val="p" aria-pressed="${val === "p"}">حاضر</button>
         <button type="button" class="st-btn ${val === "l" ? "on-l" : ""}" data-act="st" data-sid="${esc(s.id)}" data-val="l" aria-pressed="${val === "l"}">تاخیر</button>
         <button type="button" class="st-btn ${val === "a" ? "on-a" : ""}" data-act="st" data-sid="${esc(s.id)}" data-val="a" aria-pressed="${val === "a"}">غایب</button>
         <button type="button" class="st-btn ${val === "e" ? "on-e" : ""}" data-act="st" data-sid="${esc(s.id)}" data-val="e" aria-pressed="${val === "e"}">رخصت</button>
-        ${waUrl ? `<a class="btn btn-outline btn-icon sm" href="${esc(waUrl)}" target="_blank" rel="noopener" title="ارسال واتساپ" aria-label="ارسال واتساپ">${ic("message-circle", 15)}</a>` : ""}
       </div>
     </div>`;
 }
@@ -2228,19 +2301,6 @@ function renderJalaliPopover() {
   return `<div class="cal-pop" role="dialog" aria-label="تقویم شمسی"><div class="cal-head"><button type="button" class="btn btn-ghost btn-icon sm" id="calPrevM">${ic("chevron-right", 16)}</button><span>${esc(jMonthNames()[jm - 1])} ${fa(jy)}</span><button type="button" class="btn btn-ghost btn-icon sm" id="calNextM">${ic("chevron-left", 16)}</button></div><div class="cal-grid">${J_DAYS_SHORT.map(d => `<div class="cal-dow">${d}</div>`).join("")}${cells}</div></div>`;
 }
 
-function openTimeModal(stu, iso) {
-  const cur = (STATE.attTimes[iso] && STATE.attTimes[iso][stu.id]) || { in: "", out: "" };
-  openModal({
-    title: `ساعت ورود و خروج — ${stu.name}`,
-    body: `<div class="form-grid"><div class="field"><label class="field-lbl" for="tmIn">ساعت ورود</label><input class="inp inp-ltr" type="time" id="tmIn" value="${esc(cur.in)}"></div><div class="field"><label class="field-lbl" for="tmOut">ساعت خروج</label><input class="inp inp-ltr" type="time" id="tmOut" value="${esc(cur.out)}"></div></div>`,
-    footer: `<button type="button" class="btn btn-outline btn-sm" id="tmNowOut">ثبت خروج همین لحظه</button><button type="button" class="btn btn-primary btn-sm" id="tmSave">ذخیره ساعت</button>`,
-    onMount: (root, close) => {
-      $("#tmNowOut", root).addEventListener("click", () => { $("#tmOut", root).value = nowHM(); });
-      $("#tmSave", root).addEventListener("click", () => { STATE.attTimes[iso] = STATE.attTimes[iso] || {}; STATE.attTimes[iso][stu.id] = { in: $("#tmIn", root).value, out: $("#tmOut", root).value }; markDirty(); close(); renderActiveView(); showToast("ساعت ورود و خروج ثبت شد", "ok"); });
-    }
-  });
-}
-
 function openRapidModal(iso) {
   let idx = 0; const students = STATE.students;
   const renderStep = (root, close) => {
@@ -2248,7 +2308,6 @@ function openRapidModal(iso) {
     $("#mBody", root).innerHTML = `<div class="rapid-box"><div style="font-size:.79rem;color:var(--ink-3);margin-bottom:8px">شاگرد ${fa(idx + 1)} از ${fa(students.length)}</div><div class="prog-track" style="margin-bottom:16px"><div class="prog-fill" style="width:${pct}%"></div></div><div class="rapid-name">${esc(s.name)}</div><div class="rapid-meta">${s.father ? "فرزند " + esc(s.father) : "—"}</div><div class="rapid-grid"><button type="button" class="rapid-btn ${cur === "p" ? "btn-ok" : "btn-outline"}" data-rv="p"><span class="kbd">1</span> حاضر</button><button type="button" class="rapid-btn ${cur === "l" ? "btn-primary" : "btn-outline"}" data-rv="l"><span class="kbd">2</span> تاخیر</button><button type="button" class="rapid-btn ${cur === "a" ? "btn-bad" : "btn-outline"}" data-rv="a"><span class="kbd">3</span> غایب</button><button type="button" class="rapid-btn ${cur === "e" ? "btn-soft" : "btn-outline"}" data-rv="e"><span class="kbd">4</span> رخصت</button></div><div style="display:flex;justify-content:space-between;gap:8px"><button type="button" class="btn btn-outline btn-sm" id="rPrev" ${idx === 0 ? "disabled" : ""}>قبلی</button><button type="button" class="btn btn-outline btn-sm" id="rNext">${idx === students.length - 1 ? "پایان" : "بعدی"}</button></div></div>`;
     const setVal = v => {
       STATE.att[iso] = STATE.att[iso] || {}; STATE.att[iso][s.id] = v;
-      if (v === "p" || v === "l") { STATE.attTimes[iso] = STATE.attTimes[iso] || {}; if (!STATE.attTimes[iso][s.id]) STATE.attTimes[iso][s.id] = { in: nowHM(), out: "" }; }
       markDirty();
       if (idx < students.length - 1) { idx++; renderStep(root, close); } else { close(); renderAll(); showToast("حاضری سریع تکمیل شد", "ok"); }
     };
@@ -2478,7 +2537,7 @@ function renderSettingsInstitute(root) {
       </div>
       <div class="card">
         <div class="card-head"><div><h3 class="card-title">پشتیبان‌گیری و بازیابی (JSON)</h3></div></div>
-        <p style="font-size:.85rem;color:var(--ink-2);line-height:1.8;margin-top:0">نسخه پشتیبان کامل از فهرست شاگردان، حاضری‌ها، ساعت‌های ورود و خروج و تنظیمات صنف.</p>
+        <p style="font-size:.85rem;color:var(--ink-2);line-height:1.8;margin-top:0">نسخه پشتیبان کامل از فهرست شاگردان، حاضری‌ها و تنظیمات صنف.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button type="button" class="btn btn-primary" id="btnDlBackup">${ic("download", 15)} دانلود پشتیبان (JSON)</button>
           <label class="btn btn-outline" style="cursor:pointer">${ic("upload", 15)} بازیابی از پشتیبان<input type="file" id="inRestoreFile" accept=".json,application/json" hidden></label>
